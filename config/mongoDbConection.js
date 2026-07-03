@@ -1,12 +1,16 @@
-import { connect } from "mongoose"
+import mongoose from "mongoose";
 
 const connectDb = async () => {
   try {
-    await connect("mongodb://localhost:27017/db_backend_utn")
-    console.log("✅ Conectado a MongoDb")
-  } catch (error) {
-    console.log("❌ Error al conectarse a MongoDb", error.message)
-  }
-}
+    await mongoose.connect(process.env.MONGODB_URI, {
+      family: 4
+    });
 
-export { connectDb }
+    console.log("✅ Conectado a MongoDb");
+  } catch (error) {
+    console.log("❌ Error al conectarse a MongoDb");
+    console.log(error);
+  }
+};
+
+export { connectDb };

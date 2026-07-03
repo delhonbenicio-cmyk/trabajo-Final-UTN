@@ -26,8 +26,6 @@ const register = async (req, res) => {
       password: hashPassword,
     })
 
-    newUser.save()
-
     const publicDataUser = {
       id: newUser._id,
       username: newUser.username,
@@ -36,11 +34,18 @@ const register = async (req, res) => {
       updatedAt: newUser.updatedAt
     }
 
+    const token = jwt.sign(
+      { id: newUser._id, username: newUser.username, email: newUser.email, role: newUser.role },
+      process.env.JWT_SECRET,
+      { expiresIn: "1h" }
+    )
+
     res.json({
       success: true,
-      data: publicDataUser,
+      data: { user: publicDataUser, token },
       message: "User registered successfully"
     })
+
   } catch (error) {
     res.status(500).json({ success: false, error: "Error registering user" })
   }
@@ -69,7 +74,7 @@ const login = async (req, res) => {
     }
 
     // TOKEN JWT → Json Web Token → string
-    const payload = { id: foundUser._id, username: foundUser.username, email: foundUser.email }
+    const payload = { id: foundUser._id, username: foundUser.username, email: foundUser.email, role: foundUser.role }
     // const secretKey = "contraseñasupersegurayprivadaquenadietienequeconocer"
 
     // const token = jwt.sign(payload, secretKey, { expiresIn: "1h" })

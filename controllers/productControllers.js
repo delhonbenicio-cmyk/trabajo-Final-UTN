@@ -3,10 +3,35 @@ import { Product } from "../models/ProductModel.js";
 const getProducts = async (req, res) => {
   try {
     const userLogged = req.userLogged
-    const filterProducts = await Product.find({ userId: userLogged.id }, { userId: 0 })
+
+    const page = parseInt(req.query.page) || 1
+    const limit = parseInt(req.query.limit) || 10
+    const sort = req.query.sort === "asc" ? 1 : -1
+    const filter = req.query.filter
+
+    const skip = (page - 1) * limit
+
+    const query = { userId: userLogged.id }
+
+    if (filter) {
+      const [field, value] = filter.split(":")
+      query[field] = value
+    }
+
+    const [products, total] = await Promise.all([
+      Product.find(query, { userId: 0 }).sort({ createdAt: sort }).skip(skip).limit(limit),
+      Product.countDocuments(query)
+    ])
+
     res.json({
       success: true,
-      data: filterProducts,
+      data: products,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit)
+      },
       message: "Products fetched successfully"
     })
   } catch (error) {
@@ -18,7 +43,7 @@ const getProduct = async (req, res) => {
   try {
     const id = req.params.id
     const foundProduct = await Product.findById(id, { userId: 0 })
-    if (!foundProduct) res.status(404).json({ error: "Not found" })
+    if (!foundProduct) return res.status(404).json({ error: "Not found" })
     res.json(foundProduct)
   } catch (error) {
     res.status(400).json({ error: "Invalid ID format" })
@@ -39,8 +64,6 @@ const createProduct = async (req, res) => {
       userId: userLogged.id
     })
 
-    newProduct.save()
-
     // destructuring para eliminar el userId del objeto producto y quedarnos con el resto de la data
     const { userId, ...publicDataProduct } = newProduct.toObject()
 
@@ -56,6 +79,7 @@ const createProduct = async (req, res) => {
 
 const updateProduct = async (req, res) => {
   try {
+    const userLogged = req.userLogged
     const id = req.params.id
     const body = req.body
 
@@ -81,9 +105,14 @@ const updateProduct = async (req, res) => {
 
 const deleteProduct = async (req, res) => {
   try {
+    const userLogged = req.userLogged
     const { id } = req.params
 
-    const deletedProduct = await Product.findOneAndDelete({ _id: id, userId: userLogged.id })
+    const query = userLogged.role === "admin"
+      ? { _id: id }
+      : { _id: id, userId: userLogged.id }
+
+    const deletedProduct = await Product.findOneAndDelete(query)
 
     if (!deletedProduct) {
       return res.status(404).json({ success: false, error: "Product not found" })
@@ -92,12 +121,48 @@ const deleteProduct = async (req, res) => {
     const product = deletedProduct.toObject()
     delete product.userId
 
-    const publicDataProduct = { ...deletedProduct }
-
     res.json({ success: true, data: product, message: "Product deleted successfully" })
   } catch (error) {
     res.status(400).json({ success: false, error: "Invalid ID format" })
   }
 }
 
-export { getProducts, getProduct, createProduct, updateProduct, deleteProduct }
+
+const getAllProducts = async (req, res) => {
+  try {
+    const page = parseInt(req.query.page) || 1
+    const limit = parseInt(req.query.limit) || 10
+    const sort = req.query.sort === "asc" ? 1 : -1
+    const filter = req.query.filter
+
+    const skip = (page - 1) * limit
+
+    const query = {}
+
+    if (filter) {
+      const [field, value] = filter.split(":")
+      query[field] = value
+    }
+
+    const [products, total] = await Promise.all([
+      Product.find(query, { userId: 0 }).sort({ createdAt: sort }).skip(skip).limit(limit),
+      Product.countDocuments(query)
+    ])
+
+    res.json({
+      success: true,
+      data: products,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit)
+      },
+      message: "All products fetched successfully"
+    })
+  } catch (error) {
+    res.status(500).json({ success: false, error: "Error fetching products" })
+  }
+}
+
+export { getProducts, getProduct, createProduct, updateProduct, deleteProduct, getAllProducts}
